@@ -2,7 +2,7 @@
 // shell so the page frame loads even with a flaky connection. API requests
 // always go to the network - this app is useless offline anyway since it
 // needs your local data.
-const CACHE_NAME = "budget-app-shell-v1";
+const CACHE_NAME = "budget-app-shell-v2";
 const SHELL_ASSETS = ["/", "/static/style.css", "/static/app.js"];
 
 self.addEventListener("install", (event) => {
