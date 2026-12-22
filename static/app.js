@@ -13,8 +13,11 @@ function fmtDate(iso) {
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
-function escapeAttr(s) {
-  return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// Bank descriptions, bill names, categories and so on are plain text: always
+// put them through esc() before they go into innerHTML or an attribute.
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
 // Locally-hosted logos for companies whose favicon doesn't come through
@@ -140,9 +143,9 @@ async function loadDashboard() {
       <div class="name-with-logo">
         ${billLogoHtml(e.logo_domain)}
         <div>
-          <div class="name">${e.name} ${e.autopay ? '<span class="pill">autopay</span>' : ""}</div>
-          <div class="sub">${fmtDate(e.date)} &middot; ${e.category || ""}</div>
-          ${e.pay_url ? `<a href="${escapeAttr(e.pay_url)}" target="_blank" rel="noopener" class="btn btn-small" style="margin-top:4px;">Pay Online</a>` : ""}
+          <div class="name">${esc(e.name)} ${e.autopay ? '<span class="pill">autopay</span>' : ""}</div>
+          <div class="sub">${fmtDate(e.date)} &middot; ${esc(e.category || "")}</div>
+          ${e.pay_url ? `<a href="${esc(e.pay_url)}" target="_blank" rel="noopener" class="btn btn-small" style="margin-top:4px;">Pay Online</a>` : ""}
         </div>
       </div>
       <div class="${e.type === "income" ? "amt-income" : "amt-expense"}">
@@ -160,7 +163,7 @@ async function loadDashboard() {
     const row = document.createElement("div");
     row.className = "list-row";
     row.innerHTML = `
-      <div><div class="name">${c.category}</div><div class="sub">${c.cnt} transactions</div></div>
+      <div><div class="name">${esc(c.category)}</div><div class="sub">${c.cnt} transactions</div></div>
       <div class="amt-expense">${fmtMoney(c.total)}</div>`;
     catEl.appendChild(row);
   });
@@ -184,7 +187,7 @@ async function loadDashboard() {
   const trendsBanner = document.getElementById("bill-trends-banner");
   if (trends.rising_count > 0) {
     trendsBanner.classList.remove("hidden");
-    const names = trends.rising_bills.slice(0, 3).map(b => `${b.name} (+${b.pct_change}%)`).join(", ");
+    const names = trends.rising_bills.slice(0, 3).map(b => `${esc(b.name)} (+${b.pct_change}%)`).join(", ");
     trendsBanner.innerHTML = `📈 ${trends.rising_count} bill${trends.rising_count > 1 ? "s" : ""} trending up: ${names}. <a href="#" id="goto-billtrends-link">See Bill Trends &rarr;</a>`;
     document.getElementById("goto-billtrends-link").addEventListener("click", (ev) => {
       ev.preventDefault();
@@ -265,7 +268,7 @@ async function loadMoneyLeaks() {
     row.className = "list-row";
     row.innerHTML = `
       <div>
-        <div class="name">${c.category}</div>
+        <div class="name">${esc(c.category)}</div>
         <div class="sub">${c.cnt} transactions &middot; ${c.pct_of_income !== null ? c.pct_of_income + "% of income" : ""}</div>
       </div>
       <div style="text-align:right;">
@@ -323,7 +326,7 @@ function renderPieLegend(categories) {
     row.innerHTML = `
       <div style="display:flex; align-items:center;">
         <span class="legend-swatch" style="background:${PIE_PALETTE[i % PIE_PALETTE.length]}"></span>
-        <span class="name">${c.category}</span>
+        <span class="name">${esc(c.category)}</span>
       </div>
       <div style="text-align:right;">
         <div>${fmtMoney(c.total)}</div>
@@ -383,7 +386,7 @@ async function loadReports() {
     const row = document.createElement("div");
     row.className = "list-row";
     row.innerHTML = `
-      <div><div class="name">${m.name}</div><div class="sub">${m.cnt} transactions</div></div>
+      <div><div class="name">${esc(m.name)}</div><div class="sub">${m.cnt} transactions</div></div>
       <div class="amt-expense">${fmtMoney(m.total)}</div>`;
     merchantsEl.appendChild(row);
   });
@@ -445,7 +448,7 @@ async function loadBillTrends() {
     const row = document.createElement("div");
     row.className = "list-row";
     row.innerHTML = `
-      <div><div class="name">${b.name}</div><div class="sub">${b.category}</div></div>
+      <div><div class="name">${esc(b.name)}</div><div class="sub">${esc(b.category)}</div></div>
       <div style="text-align:right;">
         <div class="amt-expense">${fmtMoney(b.baseline_amount)} &rarr; ${fmtMoney(b.latest_amount)}</div>
         <div class="sub" style="color:var(--expense)">+${b.pct_change}%</div>
@@ -466,7 +469,7 @@ async function loadBillTrends() {
     const arrowColor = b.direction === "up" ? "var(--expense)" : b.direction === "down" ? "var(--income)" : "var(--muted)";
     wrap.innerHTML = `
       <div class="row-between" style="margin-bottom:4px;">
-        <span class="name">${b.name} <span class="pill">${b.category}</span></span>
+        <span class="name">${esc(b.name)} <span class="pill">${esc(b.category)}</span></span>
         <span style="color:${arrowColor}; font-weight:600;">${arrow} ${b.pct_change > 0 ? "+" : ""}${b.pct_change}%</span>
       </div>
       ${renderBillTrendChart(b)}`;
@@ -483,7 +486,7 @@ async function loadBillTrends() {
     const row = document.createElement("div");
     row.className = "list-row";
     row.innerHTML = `
-      <div><div class="name">${b.name}</div><div class="sub">${b.category}</div></div>
+      <div><div class="name">${esc(b.name)}</div><div class="sub">${esc(b.category)}</div></div>
       <div class="amt-expense">${fmtMoney(b.latest_amount)}</div>`;
     steadyEl.appendChild(row);
   });
@@ -512,12 +515,12 @@ async function loadCalendar() {
       row.className = "list-row";
       row.innerHTML = `
         <div>
-          <div class="name">${e.name}</div>
-          <div class="sub">was due ${fmtDate(e.due_date)} &middot; ${e.category || ""}</div>
+          <div class="name">${esc(e.name)}</div>
+          <div class="sub">was due ${fmtDate(e.due_date)} &middot; ${esc(e.category || "")}</div>
         </div>
         <div style="display:flex; align-items:center; gap:8px">
           <div class="${e.type === "income" ? "amt-income" : "amt-expense"}">${fmtMoney(Math.abs(e.amount))}</div>
-          <button class="btn btn-small btn-primary" data-id="${e.bill_id}">Mark Paid</button>
+          <button class="btn btn-small btn-primary" data-id="${esc(e.bill_id)}">Mark Paid</button>
         </div>`;
       row.querySelector("button").addEventListener("click", async () => {
         await api(`/api/bills/${e.bill_id}/pay`, { method: "POST" });
@@ -558,7 +561,7 @@ async function loadCalendar() {
       html += `<div class="balance ${info.balance < 0 ? "negative" : ""}">${fmtMoney(info.balance)}</div>`;
     }
     info.events.slice(0, 3).forEach(e => {
-      html += `<div class="evt ${e.type}">${e.type === "income" ? "+" : "-"}${fmtMoney(Math.abs(e.amount))} ${e.name}</div>`;
+      html += `<div class="evt ${esc(e.type)}">${e.type === "income" ? "+" : "-"}${fmtMoney(Math.abs(e.amount))} ${esc(e.name)}</div>`;
     });
     if (info.events.length > 3) {
       html += `<div class="muted" style="font-size:0.68rem">+${info.events.length - 3} more</div>`;
@@ -580,9 +583,9 @@ function openDayModal(iso, info) {
         <div class="name-with-logo">
           ${billLogoHtml(e.logo_domain)}
           <div>
-            <div class="name">${e.name} ${e.autopay ? '<span class="pill">autopay</span>' : ""}</div>
-            <div class="sub">${e.category || ""}${e.payment_method ? " &middot; " + e.payment_method : ""}</div>
-            ${e.pay_url ? `<a href="${escapeAttr(e.pay_url)}" target="_blank" rel="noopener" class="btn btn-small" style="margin-top:4px;">Pay Online</a>` : ""}
+            <div class="name">${esc(e.name)} ${e.autopay ? '<span class="pill">autopay</span>' : ""}</div>
+            <div class="sub">${esc(e.category || "")}${e.payment_method ? " &middot; " + esc(e.payment_method) : ""}</div>
+            ${e.pay_url ? `<a href="${esc(e.pay_url)}" target="_blank" rel="noopener" class="btn btn-small" style="margin-top:4px;">Pay Online</a>` : ""}
           </div>
         </div>
         <div class="${e.type === "income" ? "amt-income" : "amt-expense"}">
@@ -627,21 +630,21 @@ async function loadBills() {
   bills.forEach(b => {
     const tr = document.createElement("tr");
     const payLink = b.pay_url
-      ? `<a class="btn btn-small" href="${escapeAttr(b.pay_url)}" target="_blank" rel="noopener">Pay Online</a>`
+      ? `<a class="btn btn-small" href="${esc(b.pay_url)}" target="_blank" rel="noopener">Pay Online</a>`
       : "";
     tr.innerHTML = `
-      <td><div class="name-with-logo">${billLogoHtml(b.logo_domain)}<div>${b.name}${b.payment_method ? `<div class="sub">${b.payment_method}</div>` : ""}</div></div></td>
+      <td><div class="name-with-logo">${billLogoHtml(b.logo_domain)}<div>${esc(b.name)}${b.payment_method ? `<div class="sub">${esc(b.payment_method)}</div>` : ""}</div></div></td>
       <td class="${b.type === "income" ? "amt-income" : "amt-expense"}">${fmtMoney(b.amount)}</td>
-      <td>${b.type}</td>
-      <td>${b.category || ""}</td>
-      <td>${b.frequency}</td>
-      <td>${b.next_due_date}</td>
+      <td>${esc(b.type)}</td>
+      <td>${esc(b.category || "")}</td>
+      <td>${esc(b.frequency)}</td>
+      <td>${esc(b.next_due_date)}</td>
       <td>${b.autopay ? "Yes" : "No"}</td>
       <td>
         ${payLink}
-        <button class="btn btn-small" data-action="pay" data-id="${b.id}">Mark Paid</button>
-        <button class="btn btn-small" data-action="edit" data-id="${b.id}">Edit</button>
-        <button class="btn btn-small" data-action="delete" data-id="${b.id}">Delete</button>
+        <button class="btn btn-small" data-action="pay" data-id="${esc(b.id)}">Mark Paid</button>
+        <button class="btn btn-small" data-action="edit" data-id="${esc(b.id)}">Edit</button>
+        <button class="btn btn-small" data-action="delete" data-id="${esc(b.id)}">Delete</button>
       </td>`;
     tbody.appendChild(tr);
   });
@@ -679,13 +682,13 @@ async function loadDetected() {
     row.className = "list-row";
     row.innerHTML = `
       <div>
-        <div class="name">${c.display_name}</div>
-        <div class="sub">${c.frequency} &middot; seen ${c.occurrences}x &middot; last ${fmtDate(c.last_date)}</div>
+        <div class="name">${esc(c.display_name)}</div>
+        <div class="sub">${esc(c.frequency)} &middot; seen ${c.occurrences}x &middot; last ${fmtDate(c.last_date)}</div>
       </div>
       <div style="display:flex; align-items:center; gap:8px">
         <div class="${c.is_income ? "amt-income" : "amt-expense"}">${fmtMoney(c.avg_amount)}</div>
-        <button class="btn btn-small btn-primary" data-key="${c.merchant_key}" data-action="add-detected">Add as Bill</button>
-        <button class="btn btn-small" data-key="${c.merchant_key}" data-action="dismiss-detected">Dismiss</button>
+        <button class="btn btn-small btn-primary" data-key="${esc(c.merchant_key)}" data-action="add-detected">Add as Bill</button>
+        <button class="btn btn-small" data-key="${esc(c.merchant_key)}" data-action="dismiss-detected">Dismiss</button>
       </div>`;
     el.appendChild(row);
 
@@ -798,7 +801,7 @@ async function loadTransactions() {
   const sel = document.getElementById("txn-filter-category");
   const current = sel.value;
   sel.innerHTML = '<option value="">All Categories</option>' +
-    cats.map(c => `<option value="${c}">${c}</option>`).join("");
+    cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
   sel.value = current || "";
 
   const searchBox = document.getElementById("txn-search");
@@ -812,11 +815,11 @@ async function loadTransactions() {
   txns.forEach(t => {
     const tr = document.createElement("tr");
     tr.innerHTML = `
-      <td>${t.date}</td>
-      <td>${t.description}</td>
+      <td>${esc(t.date)}</td>
+      <td>${esc(t.description)}</td>
       <td class="${t.amount < 0 ? "amt-expense" : "amt-income"}">${fmtMoney(t.amount)}</td>
-      <td>${t.status}</td>
-      <td><input type="text" class="cat-edit" data-id="${t.id}" value="${t.category}" style="width:150px; padding:4px 6px; margin:0;"></td>`;
+      <td>${esc(t.status)}</td>
+      <td><input type="text" class="cat-edit" data-id="${esc(t.id)}" value="${esc(t.category)}" style="width:150px; padding:4px 6px; margin:0;"></td>`;
     tbody.appendChild(tr);
   });
 
@@ -857,10 +860,10 @@ function renderReconcileResults(reconciled) {
       : "";
     row.innerHTML = `
       <div>
-        <div class="name">${r.bill_name} marked paid${amountNote}</div>
+        <div class="name">${esc(r.bill_name)} marked paid${amountNote}</div>
         <div class="sub">matched to transaction on ${fmtDate(r.matched_date)}</div>
       </div>
-      <button class="btn btn-small" data-payment-id="${r.payment_id}">Undo</button>`;
+      <button class="btn btn-small" data-payment-id="${esc(r.payment_id)}">Undo</button>`;
     row.querySelector("button").addEventListener("click", async (ev) => {
       await api(`/api/bill-payments/${r.payment_id}`, { method: "DELETE" });
       ev.target.closest(".list-row").remove();
@@ -882,8 +885,8 @@ function renderSuggestions(suggestions) {
     row.className = "list-row";
     row.innerHTML = `
       <div>
-        <div class="name">${s.bill_name} <span class="pill">expected ${fmtMoney(s.bill_amount)} on ${fmtDate(s.bill_due_date)}</span></div>
-        <div class="sub">possible match: "${s.transaction_description.trim().slice(0, 60)}" &middot; ${fmtMoney(Math.abs(s.transaction_amount))} on ${fmtDate(s.transaction_date)}</div>
+        <div class="name">${esc(s.bill_name)} <span class="pill">expected ${fmtMoney(s.bill_amount)} on ${fmtDate(s.bill_due_date)}</span></div>
+        <div class="sub">possible match: "${esc(s.transaction_description.trim().slice(0, 60))}" &middot; ${fmtMoney(Math.abs(s.transaction_amount))} on ${fmtDate(s.transaction_date)}</div>
       </div>
       <div style="display:flex; gap:8px;">
         <button class="btn btn-small btn-primary" data-action="confirm">Confirm Match</button>
@@ -960,7 +963,7 @@ async function loadBudgets() {
     api("/api/budgets"), api("/api/categories"), api("/api/category-types"),
   ]);
   const sel = document.getElementById("budget-category");
-  sel.innerHTML = cats.map(c => `<option value="${c}">${c}</option>`).join("");
+  sel.innerHTML = cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
   const kindByCategory = {};
   kinds.forEach(k => { kindByCategory[k.category] = k.kind; });
 
@@ -975,7 +978,7 @@ async function loadBudgets() {
     row.className = "budget-row";
     const kind = kindByCategory[b.category] || "discretionary";
     const kindSelect = `
-      <select class="kind-select" data-cat="${b.category}" style="width:auto; display:inline-block; margin:0 0 0 8px; padding:2px 6px; font-size:0.78rem;">
+      <select class="kind-select" data-cat="${esc(b.category)}" style="width:auto; display:inline-block; margin:0 0 0 8px; padding:2px 6px; font-size:0.78rem;">
         <option value="essential" ${kind === "essential" ? "selected" : ""}>Essential</option>
         <option value="discretionary" ${kind === "discretionary" ? "selected" : ""}>Discretionary</option>
         <option value="neutral" ${kind === "neutral" ? "selected" : ""}>Neutral (not spending)</option>
@@ -985,16 +988,16 @@ async function loadBudgets() {
       const cls = pct >= 100 ? "over-limit" : pct >= 80 ? "over-warn" : "";
       row.innerHTML = `
         <div class="budget-top">
-          <span class="name">${b.category}${kindSelect}</span>
+          <span class="name">${esc(b.category)}${kindSelect}</span>
           <span>${fmtMoney(b.spent_last_30d)} / ${fmtMoney(b.monthly_limit)}
-            <button class="budget-remove" data-cat="${b.category}">remove limit</button>
+            <button class="budget-remove" data-cat="${esc(b.category)}">remove limit</button>
           </span>
         </div>
         <div class="budget-bar-track"><div class="budget-bar-fill ${cls}" style="width:${pct}%"></div></div>`;
     } else {
       row.innerHTML = `
         <div class="budget-top">
-          <span class="name">${b.category}${kindSelect}</span>
+          <span class="name">${esc(b.category)}${kindSelect}</span>
           <span class="muted">${fmtMoney(b.spent_last_30d)} spent (last 30 days) &middot; no limit set</span>
         </div>`;
     }
@@ -1043,7 +1046,7 @@ let whatIfBillsCache = [];
 
 function whatIfRowHtml(idx) {
   const options = whatIfBillsCache
-    .map(b => `<option value="${b.id}">${b.name} (currently ${b.next_due_date})</option>`)
+    .map(b => `<option value="${esc(b.id)}">${esc(b.name)} (currently ${esc(b.next_due_date)})</option>`)
     .join("");
   return `
     <div class="row-between whatif-row" data-idx="${idx}" style="gap:10px; margin-bottom:8px;">
@@ -1149,8 +1152,8 @@ async function loadDebts() {
     row.innerHTML = `
       <div class="row-between">
         <div>
-          <div class="name" style="font-size:1.05rem;">${d.name}</div>
-          <div class="sub">${fmtMoney(d.balance)} balance &middot; ${d.apr}% APR &middot; ${fmtMoney(d.minimum_payment)}/mo</div>
+          <div class="name" style="font-size:1.05rem;">${esc(d.name)}</div>
+          <div class="sub">${fmtMoney(d.balance)} balance &middot; ${esc(d.apr)}% APR &middot; ${fmtMoney(d.minimum_payment)}/mo</div>
         </div>
         <div>
           <button class="btn btn-small" data-action="edit">Edit</button>
@@ -1276,8 +1279,8 @@ async function loadNotificationHistory() {
     const row = document.createElement("div");
     row.className = "list-row";
     row.innerHTML = `
-      <div><div class="name">${r.channel}</div><div class="sub">${new Date(r.sent_at).toLocaleString()}</div></div>
-      <div class="sub" style="max-width:400px; white-space:pre-wrap;">${r.message ? r.message.split("\n")[0] : ""}</div>`;
+      <div><div class="name">${esc(r.channel)}</div><div class="sub">${new Date(r.sent_at).toLocaleString()}</div></div>
+      <div class="sub" style="max-width:400px; white-space:pre-wrap;">${esc(r.message ? r.message.split("\n")[0] : "")}</div>`;
     el.appendChild(row);
   });
 }

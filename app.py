@@ -17,6 +17,7 @@ import threading
 import time
 import webbrowser
 from datetime import datetime, timedelta
+from urllib.parse import urlsplit
 
 from flask import Flask, g, jsonify, request, render_template, Response
 
@@ -43,6 +44,27 @@ app = Flask(__name__)
 # Auto-reload templates on edit even with debug off (debug's interactive
 # code-execution console is what we're avoiding, not this).
 app.config["TEMPLATES_AUTO_RELOAD"] = True
+
+
+@app.before_request
+def refuse_cross_site_writes():
+    """Refuse changes sent by another website open in the same browser (CSRF).
+
+    Browsers add these headers themselves and a page cannot fake them. Requests
+    without them (curl, scripts) are not from a web page and still work.
+    """
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return None
+    site = request.headers.get("Sec-Fetch-Site")
+    if site:
+        allowed = site in ("same-origin", "none")
+    else:
+        origin = request.headers.get("Origin")
+        hosts = {request.host, request.headers.get("X-Forwarded-Host", request.host)}
+        allowed = origin is None or urlsplit(origin).netloc in hosts
+    if not allowed:
+        return jsonify({"error": "Request from another site refused"}), 403
+    return None
 
 
 def get_db():
