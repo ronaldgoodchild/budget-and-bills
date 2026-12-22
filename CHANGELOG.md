@@ -3,6 +3,7 @@
 Reconstructed from the original development history (July 2026).
 
 ## [Unreleased]
+- **Security:** password login. Needed whenever the app is reachable from other devices, optional on your own PC. **After updating a Docker or LAN copy, open it and choose a password.** Calendar subscriptions need the new link from Settings
 - **Security:** transaction descriptions, bill names, categories and other text are now shown as plain text; HTML in an imported bank file could run code in the browser before
 - **Security:** changes sent by another website open in the same browser (CSRF) are refused
 - Public release built from the demo copy: fictional sample data generator, no personal data

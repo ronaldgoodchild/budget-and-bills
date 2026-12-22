@@ -54,7 +54,10 @@ When you are ready to use it for real: **Settings > Danger Zone > Clear All Data
 
 - Everything runs locally; your database is `data/budget.db` (git-ignored - never commit it).
 - Bill-company favicons are fetched from DuckDuckGo's free icon service using only the company's *domain name*. No transaction or balance data is sent.
-- **There is no login.** By default the app listens on `127.0.0.1` only. `start_budget_lan.bat` (for using it from your phone) exposes it to your whole network - use it only on a network you trust.
+- **Password login.** By default the app listens on `127.0.0.1` only and a password is optional (Settings > General Settings). As soon as it is reachable from other devices (`start_budget_lan.bat`, Docker), it asks you to choose a password the first time you open it - do that right after starting it. The password is stored hashed in `data/auth.json`; it is not in the database or in backups.
+- **Forgot it?** Delete `data/auth.json` and open the app to choose a new one. Your data is not touched, but calendar subscriptions need the new link.
+- The connection is plain http, so use it only on a network you trust, or behind an https proxy. Do not open its port to the internet.
+- The calendar subscription link contains a private key, because calendar apps cannot sign in. Anyone with the link can see your bill names, amounts and due dates.
 - SMTP / SMS settings you enter are stored in the local database in plain text, and the JSON backup includes them. Treat backups as sensitive.
 
 ## Contributing

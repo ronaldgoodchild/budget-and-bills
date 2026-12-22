@@ -554,11 +554,36 @@
           New Calendar Subscription. Outlook: Add calendar &gt; From internet). Only works from
           a device that can reach this PC - use <strong>start_budget_lan.bat</strong> if
           subscribing from your phone.
+          {% if has_password %}This link is private: it opens your bill dates without the password.{% endif %}
         </p>
         <div style="display:flex; gap:8px; align-items:center;">
-          <input type="text" id="calendar-feed-url" readonly style="flex:1;">
+          <input type="text" id="calendar-feed-url" data-path="{{ feed_path }}" readonly style="flex:1;">
           <button class="btn" id="btn-copy-calendar-url" type="button">Copy</button>
         </div>
+      </div>
+
+      <div class="card">
+        <h3>🔑 Password</h3>
+        <p class="muted">
+          {% if has_password %}Changing it signs out your other devices.
+          {% else %}No password is set. The app only opens on this PC until you choose one.{% endif %}
+          Use at least {{ min_length }} characters.
+        </p>
+        <form id="password-form">
+          <input type="text" name="username" value="budget" autocomplete="username" class="hidden">
+          {% if has_password %}
+          <label>Current password <input type="password" name="current" required autocomplete="current-password"></label>
+          {% endif %}
+          <label>New password <input type="password" name="new" required minlength="{{ min_length }}" autocomplete="new-password"></label>
+          <label>New password again <input type="password" name="again" required autocomplete="new-password"></label>
+          <button class="btn btn-primary" type="submit">{{ "Change password" if has_password else "Set password" }}</button>
+        </form>
+        <div id="password-result" class="banner hidden"></div>
+        {% if has_password %}
+        <form method="post" action="{{ url_for('logout') }}" style="margin-top:14px;">
+          <button class="btn" type="submit" id="btn-sign-out">🚪 Sign out on this device</button>
+        </form>
+        {% endif %}
       </div>
 
       <div class="card">
