@@ -199,7 +199,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 20px; }
 
 .muted { color: var(--muted); font-size: 0.88rem; }
 
-input[type=text], input[type=number], input[type=date], select {
+input[type=text], input[type=password], input[type=number], input[type=date], select {
   display: block;
   width: 100%;
   padding: 8px 10px;
@@ -212,6 +212,8 @@ input[type=text], input[type=number], input[type=date], select {
 }
 
 label { display: block; margin-bottom: 12px; font-size: 0.88rem; color: var(--muted); }
+.login-box { max-width: 420px; padding-top: 40px; }
+.login-box h2 { margin-top: 0; }
 .checkbox-label { display: flex; align-items: center; gap: 8px; }
 .checkbox-label input { width: auto; margin: 0; }
 

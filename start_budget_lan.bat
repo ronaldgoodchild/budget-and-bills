@@ -3,11 +3,10 @@ cd /d "%~dp0"
 echo ============================================================
 echo  WARNING: This makes the app reachable from OTHER DEVICES
 echo  on your network (so your phone can open it and you can
-echo  "Add to Home Screen"). There is no login/password on this
-echo  app, so anyone on the same WiFi could open your financial
-echo  data while this is running. Only use this on a network you
-echo  trust (e.g. your home WiFi) - not a coffee shop, hotel, or
-echo  shared/public network.
+echo  "Add to Home Screen"). The first time, open it right away and
+echo  choose a password: until you do, anyone on the same WiFi could
+echo  choose it. Only use this on a network you trust (e.g. your
+echo  home WiFi) - not a coffee shop, hotel, or shared network.
 echo ============================================================
 echo.
 echo Your PC's local network address(es):

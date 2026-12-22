@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{{ "Choose a password" if setup else "Sign in" }} - Budget & Bills</title>
+<link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+<meta name="theme-color" content="#2563eb">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/apple-touch-icon.png') }}">
+<link rel="icon" href="{{ url_for('static', filename='icons/icon-192.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="dev-header">
+    <a href="https://www.regteches.com" target="_blank" rel="noopener" class="dev-header-link">
+      <img src="{{ url_for('static', filename='regteches-logo.svg') }}" alt="REGTeches logo" class="dev-header-logo">
+      <span class="dev-header-text">
+        <span class="dev-header-company">REGTeches</span>
+        <span class="dev-header-sub">Developed by Ronald Goodchild</span>
+      </span>
+    </a>
+  </div>
+  <main class="login-box">
+    <form class="card" method="post" action="{{ url_for('setup' if setup else 'login') }}">
+      <h2>💰 Budget &amp; Bills</h2>
+      {% if setup %}
+      <p class="muted">🔑 Choose a password. Anyone who opens this app will need it. Use at least {{ min_length }} characters.</p>
+      {% endif %}
+      {% if error %}<div class="banner banner-warn" role="alert">{{ error }}</div>{% endif %}
+      <input type="text" name="username" value="budget" autocomplete="username" class="hidden">
+      <label>Password
+        <input type="password" name="password" required autofocus
+               {% if setup %}minlength="{{ min_length }}" autocomplete="new-password"{% else %}autocomplete="current-password"{% endif %}>
+      </label>
+      {% if setup %}
+      <label>Type it again
+        <input type="password" name="again" required autocomplete="new-password">
+      </label>
+      {% endif %}
+      <button class="btn btn-primary" type="submit">{{ "Save password" if setup else "🔓 Sign in" }}</button>
+    </form>
+  </main>
+</body>
+</html>

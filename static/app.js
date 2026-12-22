@@ -38,6 +38,10 @@ function billLogoHtml(domain) {
 
 async function api(path, opts) {
   const res = await fetch(path, opts);
+  if (res.status === 401) {
+    window.location.href = "/login";
+    throw new Error("Please sign in");
+  }
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error(body.error || `Request failed: ${res.status}`);
@@ -1407,7 +1411,7 @@ async function loadSettings() {
 function initSettings() {
   const feedUrlInput = document.getElementById("calendar-feed-url");
   if (feedUrlInput) {
-    feedUrlInput.value = `${window.location.origin}/api/calendar.ics`;
+    feedUrlInput.value = window.location.origin + feedUrlInput.dataset.path;
   }
   const copyBtn = document.getElementById("btn-copy-calendar-url");
   if (copyBtn) {
@@ -1423,6 +1427,35 @@ function initSettings() {
       setTimeout(() => { copyBtn.textContent = "Copy"; }, 1500);
     });
   }
+
+  document.getElementById("password-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const form = e.target;
+    const result = document.getElementById("password-result");
+    const show = (good, text) => {
+      result.className = `banner ${good ? "banner-good" : "banner-warn"}`;
+      result.textContent = text;
+    };
+    if (form.elements.new.value !== form.elements.again.value) {
+      show(false, "The two new passwords are not the same.");
+      return;
+    }
+    try {
+      await api("/api/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          current: form.elements.current ? form.elements.current.value : "",
+          new: form.elements.new.value,
+        }),
+      });
+      form.reset();
+      show(true, "Password saved. Other devices have been signed out.");
+      if (!form.elements.current) setTimeout(() => window.location.reload(), 1200);
+    } catch (err) {
+      show(false, err.message);
+    }
+  });
 
   document.getElementById("btn-save-settings").addEventListener("click", async () => {
     await api("/api/settings", {

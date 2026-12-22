@@ -19,8 +19,9 @@ import webbrowser
 from datetime import datetime, timedelta
 from urllib.parse import urlsplit
 
-from flask import Flask, g, jsonify, request, render_template, Response
+from flask import Flask, g, jsonify, redirect, request, render_template, Response, url_for
 
+import auth
 import debts as debts_module
 import notifications
 import reconcile
@@ -65,6 +66,111 @@ def refuse_cross_site_writes():
     if not allowed:
         return jsonify({"error": "Request from another site refused"}), 403
     return None
+
+
+def auth_path():
+    return os.path.join(os.path.dirname(DB_PATH), "auth.json")
+
+
+def login_needed(login):
+    """A password is always needed once one is set. Without one, only a copy
+    that listens on this PC alone, opened from this PC, works."""
+    local = ("127.0.0.1", "::1", "localhost")
+    return bool(login) or os.environ.get("BUDGET_APP_HOST", "127.0.0.1") not in local \
+        or request.remote_addr not in local
+
+
+def signed_in(response, login):
+    response.set_cookie(auth.COOKIE, auth.make_cookie(login), max_age=auth.COOKIE_DAYS * 86400,
+                        httponly=True, samesite="Lax", secure=request.is_secure)
+    return response
+
+
+@app.before_request
+def require_login():
+    g.login = None
+    if request.endpoint == "static":
+        return None
+    g.login = login = auth.load(auth_path())
+    if request.endpoint in ("login", "setup") or not login_needed(login):
+        return None
+    if login and auth.cookie_ok(login, request.cookies.get(auth.COOKIE)):
+        return None
+    if login and request.endpoint == "api_calendar_ics" and auth.calendar_key_ok(login, request.args.get("key")):
+        return None  # calendar apps cannot sign in, they use the private link
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Please sign in"}), 401
+    return redirect(url_for("login"))
+
+
+@app.after_request
+def do_not_store_private_pages(response):
+    if request.endpoint != "static":
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def login_page(error=None, status=200):
+    return render_template("login.html", setup=not g.login, error=error, min_length=auth.MIN_LENGTH), status
+
+
+TOO_MANY = "Too many wrong tries. Wait 15 minutes and try again."
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if not login_needed(g.login) or (g.login and auth.cookie_ok(g.login, request.cookies.get(auth.COOKIE))):
+        return redirect(url_for("index"))
+    if request.method == "GET" or not g.login:
+        return login_page()
+    ok = auth.check_password(g.login, request.form.get("password", ""), request.remote_addr)
+    if ok is None:
+        return login_page(TOO_MANY, 429)
+    if not ok:
+        return login_page("That password is not right.", 403)
+    return signed_in(redirect(url_for("index")), g.login)
+
+
+@app.route("/setup", methods=["POST"])
+def setup():
+    if g.login:
+        return redirect(url_for("login"))
+    password = request.form.get("password", "")
+    error = auth.problem_with(password)
+    if not error and password != request.form.get("again"):
+        error = "The two passwords are not the same."
+    if error:
+        return login_page(error, 400)
+    saved = auth.set_password(auth_path(), password, first_time=True)
+    if not saved:
+        return redirect(url_for("login"))
+    return signed_in(redirect(url_for("index")), saved)
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    response = redirect(url_for("login"))
+    response.delete_cookie(auth.COOKIE)
+    return response
+
+
+@app.route("/api/password", methods=["POST"])
+def api_password():
+    body = request.get_json(force=True, silent=True) or {}
+    new = str(body.get("new") or "")
+    if g.login:
+        ok = auth.check_password(g.login, str(body.get("current") or ""), request.remote_addr)
+        if ok is None:
+            return jsonify({"error": TOO_MANY}), 429
+        if not ok:
+            return jsonify({"error": "The current password is not right."}), 403
+    error = auth.problem_with(new)
+    if error:
+        return jsonify({"error": error}), 400
+    saved = auth.set_password(auth_path(), new, first_time=not g.login)
+    if not saved:
+        return jsonify({"error": "A password was already set. Reload the page."}), 409
+    return signed_in(jsonify({"ok": True}), saved)
 
 
 def get_db():
@@ -189,7 +295,8 @@ def compute_forecast(db, horizon_days):
 
 @app.route("/")
 def index():
-    return render_template("index.html")
+    feed_path = url_for("api_calendar_ics", key=g.login["calendar_key"] if g.login else None)
+    return render_template("index.html", feed_path=feed_path, has_password=bool(g.login), min_length=auth.MIN_LENGTH)
 
 
 # ---------------------------------------------------------------------------
@@ -1414,8 +1521,8 @@ if __name__ == "__main__":
     threading.Thread(target=scheduler_loop, daemon=True).start()
     # Defaults to localhost-only. Set BUDGET_APP_HOST=0.0.0.0 (see
     # start_budget_lan.bat) to make this reachable from your phone on the
-    # same WiFi network - only do that on a network you trust, since it has
-    # no login and anyone on that network could open your financial data.
+    # same WiFi network. The app then asks for a password (see auth.py), but
+    # the connection is plain http, so still use only a network you trust.
     host = os.environ.get("BUDGET_APP_HOST", "127.0.0.1")
     preferred_port = int(os.environ.get("BUDGET_APP_PORT", "5000"))
     port = _find_open_port(host, preferred_port)
